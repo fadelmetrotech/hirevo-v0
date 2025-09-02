@@ -1,0 +1,107 @@
+[
+  {
+    "id": "job1",
+    "role_title": "Frontend Developer (React + Tailwind)",
+    "description": "Build a dashboard and landing page in 4 weeks. API integration required.",
+    "skills_required": [
+      "React",
+      "Tailwind",
+      "TypeScript"
+    ],
+    "timezone": "UTC+1",
+    "budget_range": [
+      1200,
+      2500
+    ]
+  },
+  {
+    "role_title": "Frontend Developer (React + Tailwind)",
+    "description": "Ship landing page + dashboard in 4 weeks.",
+    "skills_required": [
+      "React",
+      "Tailwind",
+      "TypeScript"
+    ],
+    "timezone": "UTC+1",
+    "budget_range": [
+      1200,
+      2500
+    ],
+    "id": "533b1078-c9a2-4388-97f0-561aede3f2d3"
+  },
+  {
+    "role_title": "Frontend Developer (React + Tailwind)",
+    "description": "Ship landing page + dashboard in 4 weeks.",
+    "skills_required": [
+      "React",
+      "Tailwind",
+      "TypeScript"
+    ],
+    "timezone": "UTC+1",
+    "budget_range": [
+      1200,
+      2500
+    ],
+    "id": "a0678a07-0ae8-45fa-8f95-52ff64de6c26"
+  },
+  {
+    "role_title": "Frontend Developer (React + Tailwind)",
+    "description": "Ship landing page + dashboard in 4 weeks.",
+    "skills_required": [
+      "React",
+      "Tailwind",
+      "TypeScript"
+    ],
+    "timezone": "UTC+1",
+    "budget_range": [
+      1200,
+      2500
+    ],
+    "id": "b05cd547-c4e5-4393-b44c-8f36903219c5"
+  },
+  {
+    "role_title": "Frontend Developer (React + Tailwind)",
+    "description": "Ship landing page + dashboard in 4 weeks.",
+    "skills_required": [
+      "React",
+      "Tailwind",
+      "TypeScript"
+    ],
+    "timezone": "UTC+1",
+    "budget_range": [
+      1200,
+      2500
+    ],
+    "id": "54732787-a69b-4a9e-ac6d-426ddde7975d"
+  },
+  {
+    "role_title": "Frontend Developer (React + Tailwind)",
+    "description": "Ship landing page + dashboard in 4 weeks.",
+    "skills_required": [
+      "React",
+      "Tailwind",
+      "TypeScript"
+    ],
+    "timezone": "UTC+1",
+    "budget_range": [
+      1200,
+      2500
+    ],
+    "id": "47e78360-a597-4f8a-a5ed-72405211a8e2"
+  },
+  {
+    "role_title": "Frontend Developer (React + Tailwind)",
+    "description": "Ship landing page + dashboard in 4 weeks.",
+    "skills_required": [
+      "React",
+      "Tailwind",
+      "TypeScript"
+    ],
+    "timezone": "UTC+1",
+    "budget_range": [
+      1200,
+      2500
+    ],
+    "id": "ca7fd95a-470f-4752-8c5b-d70e4295e941"
+  }
+]

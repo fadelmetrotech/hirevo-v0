@@ -1,0 +1,35 @@
+[
+  {
+    "id": "p1",
+    "name": "Jane",
+    "about": "Frontend dev focused on dashboards and charts.",
+    "skills": ["React","Tailwind","Next.js","TypeScript"],
+    "rate": 20,
+    "timezone": "UTC+1",
+    "years_exp": 2,
+    "last_active_days": 12,
+    "github_url": "https://github.com/jane"
+  },
+  {
+    "id": "p2",
+    "name": "Ali",
+    "about": "React + GraphQL, builds admin panels and data viz.",
+    "skills": ["React","GraphQL","D3","TypeScript"],
+    "rate": 18,
+    "timezone": "UTC+0",
+    "years_exp": 1,
+    "last_active_days": 60,
+    "github_url": "https://github.com/ali"
+  },
+  {
+    "id": "p3",
+    "name": "Sara",
+    "about": "Strong on responsive UI and Tailwind systems.",
+    "skills": ["React","Tailwind","TypeScript"],
+    "rate": 25,
+    "timezone": "UTC+2",
+    "years_exp": 3,
+    "last_active_days": 5,
+    "github_url": "https://github.com/sara"
+  }
+]

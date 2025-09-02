@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>Tiny Matcher Demo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-gray-100">
+<main class="max-w-4xl mx-auto p-6 space-y-6">
+  <h1 class="text-2xl font-bold">Tiny Matcher Investor Demo</h1>
+
+  <section class="bg-gray-800 rounded-xl p-4 space-y-3">
+    <h2 class="font-semibold">Auto-Parse Job</h2>
+    <textarea id="jobtext" class="w-full bg-gray-700 rounded p-2">We need a mid React + Next.js dashboard in 4 weeks, $1200-$2500 budget. Charts are nice. UTC+1 team.</textarea>
+    <button id="run" class="bg-indigo-600 px-4 py-2 rounded">Run AI Match</button>
+  </section>
+
+  <section class="bg-gray-800 rounded-xl p-4 space-y-3">
+    <h2 class="font-semibold">Top Matches</h2>
+    <div id="matches" class="space-y-3"></div>
+  </section>
+</main>
+
+<script>
+const API = "http://127.0.0.1:8000";
+const el = id => document.getElementById(id);
+
+document.getElementById("run").onclick = async () => {
+  const text = el("jobtext").value;
+  const res = await fetch(`${API}/jobs/auto`, {
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ text })
+  });
+  const out = await res.json();
+  el("matches").innerHTML = out.matches.map(m=>`
+    <div class="border border-gray-700 rounded-lg p-3">
+      <div class="flex justify-between"><div>${m.name}</div><div class="text-indigo-400">${m.score}</div></div>
+      <ul class="mt-2 text-sm text-gray-300">${m.reasons.map(r=>`<li>• ${r}</li>`).join("")}</ul>
+    </div>`).join("");
+};
+</script>
+</body>
+</html>
