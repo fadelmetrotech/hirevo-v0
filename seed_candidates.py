@@ -1,8 +1,26 @@
-import uuid
+from __future__ import annotations
+
 from sqlalchemy.orm import Session
 from db import SessionLocal, Candidate
+from settings import settings
+from embeddings import embed_texts
+import qdrantclient as qc
+from skills import normalize_terms
+import os
+import json
 
-# Candidate data
+# Optional: load from data/candidates.json if present
+def _load_candidates_from_file() -> list[dict]:
+    path = os.path.join("data", "candidates.json")
+    if os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                return json.load(f) or []
+        except Exception:
+            return []
+    return []
+
+
 candidates = [
     {
         "name": "Jane Doe",
@@ -12,7 +30,7 @@ candidates = [
         "timezone": "UTC+1",
         "years_exp": 3,
         "last_active_days": 5,
-        "github_url": "https://github.com/jane"
+        "github_url": "https://github.com/jane",
     },
     {
         "name": "Ali Ahmed",
@@ -22,7 +40,7 @@ candidates = [
         "timezone": "UTC+0",
         "years_exp": 4,
         "last_active_days": 10,
-        "github_url": "https://github.com/ali"
+        "github_url": "https://github.com/ali",
     },
     {
         "name": "Sara Lee",
@@ -32,7 +50,7 @@ candidates = [
         "timezone": "UTC+2",
         "years_exp": 2,
         "last_active_days": 7,
-        "github_url": "https://github.com/sara"
+        "github_url": "https://github.com/sara",
     },
     {
         "name": "Maria Gonzalez",
@@ -42,7 +60,7 @@ candidates = [
         "timezone": "UTC+1",
         "years_exp": 5,
         "last_active_days": 2,
-        "github_url": "https://github.com/maria"
+        "github_url": "https://github.com/maria",
     },
     {
         "name": "Omar Farouk",
@@ -52,79 +70,53 @@ candidates = [
         "timezone": "UTC+3",
         "years_exp": 3,
         "last_active_days": 15,
-        "github_url": "https://github.com/omar"
+        "github_url": "https://github.com/omar",
     },
-    {
-        "name": "Zoe Kim",
-        "about": "React + GraphQL engineer, strong with Apollo client.",
-        "skills": ["React", "GraphQL", "Apollo"],
-        "rate": 27,
-        "timezone": "UTC+9",
-        "years_exp": 4,
-        "last_active_days": 3,
-        "github_url": "https://github.com/zoe"
-    },
-    {
-        "name": "Diego Santos",
-        "about": "Fullstack dev with Node.js and Express, loves building APIs.",
-        "skills": ["Node.js", "Express", "PostgreSQL"],
-        "rate": 23,
-        "timezone": "UTC-3",
-        "years_exp": 3,
-        "last_active_days": 6,
-        "github_url": "https://github.com/diego"
-    },
-    {
-        "name": "Amine Yacine",
-        "about": "Frontend + backend dev, works with Next.js and MongoDB.",
-        "skills": ["React", "Next.js", "Node.js", "MongoDB"],
-        "rate": 24,
-        "timezone": "UTC+1",
-        "years_exp": 2,
-        "last_active_days": 9,
-        "github_url": "https://github.com/amine"
-    },
-    {
-        "name": "Aisha Khan",
-        "about": "Specialist in D3.js charts, graphs, and interactive data viz.",
-        "skills": ["D3", "Charts", "React"],
-        "rate": 21,
-        "timezone": "UTC+2",
-        "years_exp": 2,
-        "last_active_days": 4,
-        "github_url": "https://github.com/aisha"
-    },
-    {
-        "name": "Luka Petrović",
-        "about": "React + TypeScript + GraphQL engineer with enterprise apps.",
-        "skills": ["React", "TypeScript", "GraphQL"],
-        "rate": 26,
-        "timezone": "UTC+2",
-        "years_exp": 5,
-        "last_active_days": 1,
-        "github_url": "https://github.com/luka"
-    }
 ]
 
-# Insert candidates
 def seed():
     db: Session = SessionLocal()
-    for cand in candidates:
-        obj = Candidate(
-            id=str(uuid.uuid4()),
-            name=cand["name"],
-            about=cand["about"],
-            skills=cand["skills"],
-            rate=cand["rate"],
-            timezone=cand["timezone"],
-            years_exp=cand["years_exp"],
-            last_active_days=cand["last_active_days"],
-            github_url=cand["github_url"]
-        )
-        db.add(obj)
-    db.commit()
-    db.close()
-    print(f"✅ Inserted {len(candidates)} candidates into the DB.")
+    try:
+        qc.ensure_collections(settings.QDRANT_VECTOR_SIZE)
+        created = 0
+        items = _load_candidates_from_file() or candidates
+        for cand in items:
+            obj = Candidate(
+                name=cand.get("name"),
+                about=cand.get("about"),
+                skills=cand.get("skills"),
+                rate=cand.get("rate"),
+                timezone=cand.get("timezone"),
+                years_exp=cand.get("years_exp"),
+                last_active_days=cand.get("last_active_days"),
+                github_url=cand.get("github_url"),
+            )
+            db.add(obj)
+            db.flush()
+
+            basis = obj.about or (" ".join(obj.skills or []) if obj.skills else obj.name)
+            vec = embed_texts([basis], dim=settings.QDRANT_VECTOR_SIZE)[0].tolist()
+            try:
+                qc.upsert_candidate(obj.id, vec, {
+                    "type": "candidate",
+                    "candidate_id": obj.id,
+                    "name": obj.name,
+                    "email": None,
+                    "skills": normalize_terms(obj.skills or []),
+                    "resume_text": None,
+                    "timezone": obj.timezone,
+                    "rate": obj.rate,
+                    "years_exp": obj.years_exp,
+                    "location": None,
+                })
+            except Exception:
+                pass
+            created += 1
+
+        db.commit()
+        print(f"Inserted {created} candidates into the DB.")
+    finally:
+        db.close()
 
 if __name__ == "__main__":
     seed()

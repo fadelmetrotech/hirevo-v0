@@ -1,0 +1,1 @@
+Frontend developer: React, TypeScript, Tailwind, Vite, REST APIs

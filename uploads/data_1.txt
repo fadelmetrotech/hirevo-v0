@@ -1,0 +1,1 @@
+Data engineer: Python, Airflow, Spark, AWS S3, EMR, ETL pipelines

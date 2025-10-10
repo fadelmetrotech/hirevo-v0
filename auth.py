@@ -7,7 +7,7 @@ from jose import jwt
 from sqlalchemy.orm import Session
 from db import SessionLocal, User
 
-SECRET_KEY = "supersecretkey"  # 👉 replace with env var in production
+SECRET_KEY = "supersecretkey"  # ???? replace with env var in production
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 

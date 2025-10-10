@@ -1,0 +1,1 @@
+Software engineer: Python, Django, REST, PostgreSQL, Docker, AWS EC2

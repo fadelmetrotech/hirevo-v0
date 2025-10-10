@@ -15,7 +15,7 @@ def job_text(j: Dict) -> str:
 def cand_text(c: Dict) -> str:
     return f"{c['about']} skills: {', '.join(c['skills'])}"
 
-# ---------- text similarity (TF‑IDF) ----------
+# ---------- text similarity (TF???IDF) ----------
 texts = [job_text(job)] + [cand_text(c) for c in cands]
 vec = TfidfVectorizer().fit_transform(texts)
 J = vec[0:1]

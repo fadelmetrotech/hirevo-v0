@@ -1,44 +1,179 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"/>
-  <title>Tiny Matcher Demo</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <meta charset="utf-8" />
+  <title>Tiny Matcher — Console</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Cantarell, Noto Sans, Arial, "Apple Color Emoji","Segoe UI Emoji"; }
+    body { margin: 24px; background:#0b1020; color:#eef2ff; }
+    h1,h2 { margin: 0 0 12px 0; }
+    .grid { display:grid; gap:16px; grid-template-columns: repeat(auto-fit,minmax(360px,1fr)); }
+    .card { background:#121836; border:1px solid #1b2352; border-radius:14px; padding:16px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+    label { display:block; font-size: 13px; color:#b4c1ff; margin:10px 0 6px; }
+    input[type=text], input[type=number], input[type=file], textarea, select { width:100%; padding:10px 12px; border-radius:10px; border:1px solid #2a366a; background:#0f1530; color:#e6eaff; outline:none; }
+    textarea { min-height: 90px; resize: vertical; }
+    .row { display:flex; gap:10px; align-items:center; }
+    .btn { background:#4f6bff; border:none; color:white; padding:10px 14px; border-radius:10px; cursor:pointer; font-weight:600; }
+    .btn.secondary { background:#2a346e; }
+    .muted { color:#92a3ff; font-size:12px; }
+    pre { white-space: pre-wrap; word-wrap:break-word; background:#0f1530; padding:12px; border-radius:12px; border:1px solid #2a366a; }
+    table { width:100%; border-collapse: collapse; font-size:14px; }
+    th, td { padding:8px 10px; border-bottom:1px solid #22306a; vertical-align: top; }
+    th { text-align:left; color:#bcd1ff; }
+    small.code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; background:#0f1530; padding:2px 6px; border-radius:6px; border:1px solid #2a366a; }
+    .pill { display:inline-block; padding:3px 8px; border-radius:999px; border:1px solid #2a366a; margin:2px 4px 0 0; background:#0f1530; }
+  </style>
 </head>
-<body class="bg-gray-900 text-gray-100">
-<main class="max-w-4xl mx-auto p-6 space-y-6">
-  <h1 class="text-2xl font-bold">Tiny Matcher Investor Demo</h1>
+<body>
+  <h1>🧠 Tiny Matcher — Local Console</h1>
+  <p class="muted">Base URL:
+    <input id="baseUrl" type="text" value="http://127.0.0.1:8000" style="width:320px; margin-left:8px;">
+    <button class="btn secondary" onclick="ping()">Ping /health</button>
+    <span id="health"></span>
+  </p>
 
-  <section class="bg-gray-800 rounded-xl p-4 space-y-3">
-    <h2 class="font-semibold">Auto-Parse Job</h2>
-    <textarea id="jobtext" class="w-full bg-gray-700 rounded p-2">We need a mid React + Next.js dashboard in 4 weeks, $1200-$2500 budget. Charts are nice. UTC+1 team.</textarea>
-    <button id="run" class="bg-indigo-600 px-4 py-2 rounded">Run AI Match</button>
-  </section>
+  <div class="grid">
+    <div class="card">
+      <h2>1) Jobs</h2>
+      <label>Title</label>
+      <input id="jobTitle" type="text" placeholder="Backend Engineer">
+      <label>Description</label>
+      <textarea id="jobDesc" placeholder="Python, FastAPI, PostgreSQL, Docker, AWS"></textarea>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn" onclick="createJob()">Create Job</button>
+        <button class="btn secondary" onclick="listJobs()">List Jobs</button>
+      </div>
+      <div id="jobsOut" style="margin-top:10px;"></div>
+    </div>
 
-  <section class="bg-gray-800 rounded-xl p-4 space-y-3">
-    <h2 class="font-semibold">Top Matches</h2>
-    <div id="matches" class="space-y-3"></div>
-  </section>
-</main>
+    <div class="card">
+      <h2>2) Upload Resume</h2>
+      <label>Job (ID)</label>
+      <div class="row">
+        <input id="uploadJobId" type="number" placeholder="e.g. 3" style="max-width:140px;">
+        <button class="btn secondary" onclick="fillFromJobs('uploadJobId')">Use last jobs</button>
+      </div>
+      <label>Name</label><input id="candName" type="text" placeholder="Sara A.">
+      <label>Email</label><input id="candEmail" type="text" placeholder="sara@example.com">
+      <label>File</label><input id="candFile" type="file" accept=".txt,.pdf,.docx">
+      <div class="row" style="margin-top:10px;">
+        <button class="btn" onclick="uploadResume()">Upload</button>
+        <button class="btn secondary" onclick="listCands()">List Candidates</button>
+      </div>
+      <div id="uploadOut" style="margin-top:10px;"></div>
+    </div>
 
-<script>
-const API = "http://127.0.0.1:8000";
-const el = id => document.getElementById(id);
+    <div class="card">
+      <h2>3) Match (by job)</h2>
+      <label>Job (ID)</label>
+      <div class="row">
+        <input id="matchJobId" type="number" placeholder="e.g. 3" style="max-width:140px;">
+        <button class="btn secondary" onclick="fillFromJobs('matchJobId')">Use last jobs</button>
+      </div>
+      <div class="row">
+        <div style="flex:1"><label>Top K</label><input id="topK" type="number" value="5" min="1" max="50"></div>
+        <div style="flex:1"><label>min_score (0–1)</label><input id="minScore" type="number" value="0.7" step="0.05" min="0" max="1"></div>
+      </div>
+      <label>must_have skills (comma)</label>
+      <input id="mustHave" type="text" placeholder="python,fastapi">
+      <div class="row" style="margin-top:10px;">
+        <label><input id="rerank" type="checkbox" checked> rerank (better ordering)</label>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn" onclick="matchByJob()">Run Match</button>
+      </div>
+      <div id="matchOut" style="margin-top:10px;"></div>
+    </div>
 
-document.getElementById("run").onclick = async () => {
-  const text = el("jobtext").value;
-  const res = await fetch(`${API}/jobs/auto`, {
-    method:"POST",
-    headers:{ "Content-Type":"application/json" },
-    body: JSON.stringify({ text })
-  });
-  const out = await res.json();
-  el("matches").innerHTML = out.matches.map(m=>`
-    <div class="border border-gray-700 rounded-lg p-3">
-      <div class="flex justify-between"><div>${m.name}</div><div class="text-indigo-400">${m.score}</div></div>
-      <ul class="mt-2 text-sm text-gray-300">${m.reasons.map(r=>`<li>• ${r}</li>`).join("")}</ul>
-    </div>`).join("");
-};
-</script>
+    <div class="card">
+      <h2>4) Free-text</h2>
+      <label>Query (candidates)</label>
+      <input id="qCand" type="text" placeholder="senior python backend on aws">
+      <label>must_have (optional)</label>
+      <input id="mustHaveText" type="text" placeholder="python,aws">
+      <div class="row">
+        <div style="flex:1"><label>Top K</label><input id="topKText" type="number" value="5" min="1" max="50"></div>
+        <div style="flex:1"><label>min_score (0–1)</label><input id="minScoreText" type="number" value="0.7" step="0.05" min="0" max="1"></div>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <label><input id="rerankText" type="checkbox" checked> rerank</label>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn" onclick="matchTextCandidates()">Match Candidates</button>
+      </div>
+
+      <hr style="border-color:#22306a; margin:14px 0;">
+      <label>Query (jobs)</label>
+      <input id="qJobs" type="text" placeholder="react typescript tailwind frontend">
+      <div style="margin-top:10px;">
+        <button class="btn" onclick="matchTextJobs()">Match Jobs</button>
+      </div>
+      <div id="textOut" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <script>
+    let lastJobs = [];
+    const base = () => document.getElementById('baseUrl').value.trim().replace(/\/+$/, '');
+
+    async function ping(){ const el=document.getElementById('health'); el.textContent='…';
+      try{ const r=await fetch(base()+'/health'); const j=await r.json(); el.textContent=' '+JSON.stringify(j); }catch{ el.textContent=' (failed)'; } }
+
+    function renderJobs(jobs){ if(!Array.isArray(jobs)||!jobs.length) return '<p class="muted">No jobs yet.</p>';
+      const rows=jobs.map(j=>`<tr><td><strong>${j.id}</strong></td><td>${eh(j.title||'')}</td><td>${eh(j.description||'')}</td><td class="muted">${j.created_at||''}</td></tr>`).join('');
+      return `<table><thead><tr><th>ID</th><th>Title</th><th>Description</th><th>Created</th></tr></thead><tbody>${rows}</tbody></table>`; }
+
+    function renderCands(cs){ if(!Array.isArray(cs)||!cs.length) return '<p class="muted">No candidates yet.</p>';
+      const rows=cs.map(c=>`<tr><td><strong>${c.id}</strong></td><td>${eh(c.name||'')}</td><td>${eh(c.email||'')}</td><td>${eh(c.resume_text_kind||'')}</td><td>${eh((c.skills||'')+'')}</td><td class="muted">${c.created_at||''}</td></tr>`).join('');
+      return `<table><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Kind</th><th>Skills</th><th>Created</th></tr></thead><tbody>${rows}</tbody></table>`; }
+
+    function renderMatches(items, entity='candidate'){ if(!Array.isArray(items)||!items.length) return '<p class="muted">No results.</p>';
+      const rows=items.map(x=>{ const meta=x.payload||{}; const skills=meta.skills||[]; const pills=Array.isArray(skills)?skills.map(s=>`<span class="pill">${eh(String(s))}</span>`).join(''):''; const leftId=entity==='candidate'?x.candidate_id:x.job_id;
+        return `<tr><td><strong>${leftId}</strong></td><td>${Number(x.score).toFixed(4)}</td><td>${pills||'<span class="muted">—</span>'}</td><td><small class="code">${eh(JSON.stringify(meta)).slice(0,200)}</small></td></tr>`; }).join('');
+      const headLeft=entity==='candidate'?'Candidate ID':'Job ID';
+      return `<table><thead><tr><th>${headLeft}</th><th>Score</th><th>Skills</th><th>Payload</th></tr></thead><tbody>${rows}</tbody></table>`; }
+
+    const eh = s => (s||'').toString().replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    async function createJob(){ const title=document.getElementById('jobTitle').value.trim();
+      const description=document.getElementById('jobDesc').value.trim()||title; const out=document.getElementById('jobsOut'); out.innerHTML='<p class="muted">Creating…</p>';
+      try{ const r=await fetch(base()+'/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,description})}); const j=await r.json();
+        out.innerHTML='<pre>'+eh(JSON.stringify(j,null,2))+'</pre>'; await listJobs(); }catch{ out.innerHTML='<pre>Failed</pre>'; } }
+
+    async function listJobs(){ const out=document.getElementById('jobsOut'); out.innerHTML='<p class="muted">Loading…</p>';
+      try{ const r=await fetch(base()+'/jobs'); const j=await r.json(); lastJobs=j||[]; out.innerHTML=renderJobs(j); }catch{ out.innerHTML='<pre>Failed</pre>'; } }
+
+    function fillFromJobs(targetId){ if(!lastJobs.length) return; const last=lastJobs[lastJobs.length-1]; const el=document.getElementById(targetId); if(el) el.value=last.id; }
+
+    async function uploadResume(){ const out=document.getElementById('uploadOut'); const job_id=Number(document.getElementById('uploadJobId').value||0);
+      const name=document.getElementById('candName').value.trim(); const email=document.getElementById('candEmail').value.trim(); const fileInput=document.getElementById('candFile');
+      if(!fileInput.files||!fileInput.files[0]){ out.innerHTML='<p class="muted">Choose a file first.</p>'; return; }
+      const fd=new FormData(); fd.append('job_id',String(job_id)); fd.append('name',name); fd.append('email',email); fd.append('file',fileInput.files[0]);
+      out.innerHTML='<p class="muted">Uploading…</p>';
+      try{ const r=await fetch(base()+'/candidates/upload_resume',{method:'POST',body:fd}); const j=await r.json(); out.innerHTML='<pre>'+eh(JSON.stringify(j,null,2))+'</pre>'; }
+      catch{ out.innerHTML='<pre>Failed</pre>'; } }
+
+    async function listCands(){ const out=document.getElementById('uploadOut'); out.innerHTML='<p class="muted">Loading…</p>';
+      try{ const r=await fetch(base()+'/candidates'); const j=await r.json(); out.innerHTML=renderCands(j); }catch{ out.innerHTML='<pre>Failed</pre>'; } }
+
+    async function matchByJob(){ const out=document.getElementById('matchOut'); const jobId=Number(document.getElementById('matchJobId').value||0);
+      const topK=Number(document.getElementById('topK').value||5); const minScore=Number(document.getElementById('minScore').value||0); const mustHave=document.getElementById('mustHave').value.trim(); const rerank=document.getElementById('rerank').checked;
+      const p=new URLSearchParams(); p.set('top_k',String(topK)); if(mustHave) p.set('must_have',mustHave); if(!Number.isNaN(minScore)) p.set('min_score',String(minScore)); p.set('rerank',String(rerank));
+      out.innerHTML='<p class="muted">Searching…</p>';
+      try{ const r=await fetch(base()+`/match/jobs/${jobId}/candidates?`+p.toString()); const j=await r.json(); out.innerHTML=renderMatches(j,'candidate'); }catch{ out.innerHTML='<pre>Failed</pre>'; } }
+
+    async function matchTextCandidates(){ const out=document.getElementById('textOut'); const q=document.getElementById('qCand').value.trim();
+      const topK=Number(document.getElementById('topKText').value||5); const minScore=Number(document.getElementById('minScoreText').value||0); const mustHave=document.getElementById('mustHaveText').value.trim(); const rerank=document.getElementById('rerankText').checked;
+      const p=new URLSearchParams(); p.set('q',q); p.set('top_k',String(topK)); if(mustHave) p.set('must_have',mustHave); if(!Number.isNaN(minScore)) p.set('min_score',String(minScore)); p.set('rerank',String(rerank));
+      out.innerHTML='<p class="muted">Searching…</p>';
+      try{ const r=await fetch(base()+'/match/text/candidates?'+p.toString()); const j=await r.json(); out.innerHTML=renderMatches(j,'candidate'); }catch{ out.innerHTML='<pre>Failed</pre>'; } }
+
+    async function matchTextJobs(){ const out=document.getElementById('textOut'); const q=document.getElementById('qJobs').value.trim();
+      const p=new URLSearchParams(); p.set('q',q); out.innerHTML='<p class="muted">Searching…</p>';
+      try{ const r=await fetch(base()+'/match/text/jobs?'+p.toString()); const j=await r.json(); out.innerHTML=renderMatches(j,'job'); }catch{ out.innerHTML='<pre>Failed</pre>'; } }
+
+    (async () => { try { await listJobs(); } catch(e){} })();
+  </script>
 </body>
 </html>
