@@ -1,115 +1,183 @@
+from __future__ import annotations
 import uuid
-from sqlalchemy import Column, Text, Numeric, JSON, ForeignKey, DateTime, UniqueConstraint
-from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import declarative_base, relationship
-from sqlalchemy.sql import func
+from datetime import datetime
+from typing import List, Optional
 
-Base = declarative_base()
+from sqlalchemy import (
+    Column, String, Integer, DateTime, ForeignKey, Float, Boolean,
+    Text, UniqueConstraint, Index, Numeric
+)
+from sqlalchemy.dialects.postgresql import UUID, JSONB
+from sqlalchemy.orm import DeclarativeBase, relationship, Mapped, mapped_column
 
-def uuid_pk():
-    return str(uuid.uuid4())
 
+# ---------- Base ----------
+class Base(DeclarativeBase):
+    pass
+
+
+# ---------- Users ----------
 class User(Base):
     __tablename__ = "users"
-    id = Column(UUID(as_uuid=False), primary_key=True, default=uuid_pk)
-    email = Column(Text, unique=True, nullable=False)
-    role = Column(Text, nullable=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    job_seeker = relationship("JobSeeker", uselist=False, back_populates="user")
-    startup = relationship("Startup", uselist=False, back_populates="user")
-    resumes = relationship("Resume", back_populates="user", cascade="all,delete")
-    github_profiles = relationship("ProfileGitHub", back_populates="user", cascade="all,delete")
 
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
+    role: Mapped[str] = mapped_column(String(32), nullable=False)  # "startup" | "job_seeker" | "admin"
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
+
+    job_seeker: Mapped["JobSeeker"] = relationship(back_populates="user", uselist=False)
+    startup: Mapped["Startup"] = relationship(back_populates="user", uselist=False)
+
+
+# ---------- Job Seekers / Startups ----------
 class JobSeeker(Base):
     __tablename__ = "job_seekers"
-    id = Column(UUID(as_uuid=False), ForeignKey("users.id"), primary_key=True)
-    full_name = Column(Text, nullable=False)
-    timezone = Column(Text)
-    desired_salary = Column(Numeric)
-    skills = Column(JSON, nullable=False, default=list)
-    linkedin_url = Column(Text)
-    github_url = Column(Text)
-    user = relationship("User", back_populates="job_seeker")
-    matches = relationship("Match", back_populates="seeker")
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    full_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    timezone: Mapped[Optional[str]] = mapped_column(String(64))
+    desired_salary: Mapped[Optional[int]] = mapped_column(Integer)
+    skills: Mapped[List[str]] = mapped_column(JSONB, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
+
+    user: Mapped[User] = relationship(back_populates="job_seeker")
+    resumes: Mapped[List["Resume"]] = relationship(back_populates="job_seeker", cascade="all, delete-orphan")
+    github_profiles: Mapped[List["ProfileGithub"]] = relationship(back_populates="job_seeker", cascade="all, delete-orphan")
+
 
 class Startup(Base):
     __tablename__ = "startups"
-    id = Column(UUID(as_uuid=False), ForeignKey("users.id"), primary_key=True)
-    company_name = Column(Text, nullable=False)
-    timezone = Column(Text)
-    budget = Column(Numeric)
-    required_skills = Column(JSON, nullable=False, default=list)
-    website = Column(Text)
-    user = relationship("User", back_populates="startup")
-    jobs = relationship("Job", back_populates="startup")
 
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    company_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    timezone: Mapped[Optional[str]] = mapped_column(String(64))
+    budget: Mapped[Optional[int]] = mapped_column(Integer)
+    required_skills: Mapped[List[str]] = mapped_column(JSONB, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
+
+    user: Mapped[User] = relationship(back_populates="startup")
+    jobs: Mapped[List["Job"]] = relationship(back_populates="startup", cascade="all, delete-orphan")
+
+
+# ---------- Resumes / GitHub profiles ----------
 class Resume(Base):
     __tablename__ = "resumes"
-    id = Column(UUID(as_uuid=False), primary_key=True, default=uuid_pk)
-    user_id = Column(UUID(as_uuid=False), ForeignKey("users.id"), nullable=False)
-    object_key = Column(Text, nullable=False)
-    mime_type = Column(Text, nullable=False)
-    uploaded_at = Column(DateTime(timezone=True), server_default=func.now())
-    user = relationship("User", back_populates="resumes")
 
-class ProfileGitHub(Base):
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    job_seeker_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("job_seekers.id", ondelete="CASCADE"), nullable=False)
+    object_key: Mapped[str] = mapped_column(String(512), nullable=False)  # e.g. minio key
+    text: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
+
+    job_seeker: Mapped[JobSeeker] = relationship(back_populates="resumes")
+
+
+class ProfileGithub(Base):
     __tablename__ = "profiles_github"
-    id = Column(UUID(as_uuid=False), primary_key=True, default=uuid_pk)
-    user_id = Column(UUID(as_uuid=False), ForeignKey("users.id"), nullable=False)
-    username = Column(Text, nullable=False)
-    repos_summary = Column(JSON, nullable=False, default=dict)
-    fetched_at = Column(DateTime(timezone=True), server_default=func.now())
-    user = relationship("User", back_populates="github_profiles")
 
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    job_seeker_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("job_seekers.id", ondelete="CASCADE"), nullable=False)
+    username: Mapped[str] = mapped_column(String(100), nullable=False)
+    profile_url: Mapped[Optional[str]] = mapped_column(String(300))
+    repo_count: Mapped[Optional[int]] = mapped_column(Integer)
+    followers: Mapped[Optional[int]] = mapped_column(Integer)
+    data: Mapped[dict] = mapped_column(JSONB, default=dict)  # raw GitHub payloads
+    last_fetched: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
+
+    job_seeker: Mapped[JobSeeker] = relationship(back_populates="github_profiles")
+
+    __table_args__ = (
+        UniqueConstraint("username", name="uq_profiles_github_username"),
+        Index("ix_profiles_github_job_seeker_id", "job_seeker_id"),
+    )
+
+
+# ---------- Jobs ----------
 class Job(Base):
     __tablename__ = "jobs"
-    id = Column(UUID(as_uuid=False), primary_key=True, default=uuid_pk)
-    startup_id = Column(UUID(as_uuid=False), ForeignKey("startups.id"), nullable=False)
-    title = Column(Text, nullable=False)
-    level = Column(Text)
-    must_have_skills = Column(JSON, nullable=False, default=list)
-    nice_to_have_skills = Column(JSON, nullable=False, default=list)
-    timezone_overlap = Column(Text)
-    salary_min = Column(Numeric)
-    salary_max = Column(Numeric)
-    status = Column(Text, nullable=False, default="open")
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    startup = relationship("Startup", back_populates="jobs")
-    matches = relationship("Match", back_populates="job")
 
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    startup_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("startups.id", ondelete="CASCADE"), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    level: Mapped[Optional[str]] = mapped_column(String(50))  # junior/mid/senior/lead
+    must_have_skills: Mapped[List[str]] = mapped_column(JSONB, default=list)
+    nice_to_have_skills: Mapped[List[str]] = mapped_column(JSONB, default=list)
+    timezone_overlap: Mapped[Optional[str]] = mapped_column(String(100))
+    salary_min: Mapped[Optional[int]] = mapped_column(Integer)
+    salary_max: Mapped[Optional[int]] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(32), default="open")  # open/closed/draft
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
+
+    startup: Mapped[Startup] = relationship(back_populates="jobs")
+
+
+# ---------- Embeddings ----------
 class Embedding(Base):
     __tablename__ = "embeddings"
-    id = Column(UUID(as_uuid=False), primary_key=True, default=uuid_pk)
-    owner_id = Column(UUID(as_uuid=False), nullable=False)
-    owner_type = Column(Text, nullable=False)  # job | job_seeker | resume
-    qdrant_id = Column(Text, nullable=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
 
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    object_type: Mapped[str] = mapped_column(String(32), nullable=False)  # resume|job|profile|other
+    object_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    model: Mapped[str] = mapped_column(String(100), nullable=False)
+    vector: Mapped[List[float]] = mapped_column(JSONB, nullable=False)  # store as JSON array for portability
+    dims: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        Index("ix_embeddings_object", "object_type", "object_id"),
+        Index("ix_embeddings_model", "model"),
+    )
+
+
+# ---------- Matches (ranking results cache/audit) ----------
 class Match(Base):
     __tablename__ = "matches"
-    id = Column(UUID(as_uuid=False), primary_key=True, default=uuid_pk)
-    job_id = Column(UUID(as_uuid=False), ForeignKey("jobs.id"), nullable=False)
-    seeker_id = Column(UUID(as_uuid=False), ForeignKey("job_seekers.id"), nullable=False)
-    score = Column(Numeric, nullable=False)
-    reasons = Column(JSON, nullable=False, default=list)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    __table_args__ = (UniqueConstraint('job_id', 'seeker_id', name='uq_job_seeker'),)
-    job = relationship("Job", back_populates="matches")
-    seeker = relationship("JobSeeker", back_populates="matches")
-    interview_prediction = relationship("InterviewPrediction", uselist=False, back_populates="match")
 
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False)
+    job_seeker_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("job_seekers.id", ondelete="CASCADE"), nullable=False)
+    score: Mapped[float] = mapped_column(Float, nullable=False)
+    reasons: Mapped[List[dict]] = mapped_column(JSONB, default=list)  # [{"label":..., "weight":...}]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("job_id", "job_seeker_id", name="uq_matches_job_seeker"),
+        Index("ix_matches_job_id", "job_id"),
+        Index("ix_matches_job_seeker_id", "job_seeker_id"),
+    )
+
+
+# ---------- Interview predictions ----------
 class InterviewPrediction(Base):
     __tablename__ = "interview_predictions"
-    id = Column(UUID(as_uuid=False), primary_key=True, default=uuid_pk)
-    match_id = Column(UUID(as_uuid=False), ForeignKey("matches.id"), nullable=False)
-    prob_pass = Column(Numeric, nullable=False)
-    features = Column(JSON, nullable=False, default=dict)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    match = relationship("Match", back_populates="interview_prediction")
 
-class CVSuggestion(Base):
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False)
+    job_seeker_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("job_seekers.id", ondelete="CASCADE"), nullable=False)
+    prob_pass: Mapped[float] = mapped_column(Numeric(5, 4), nullable=False)  # 0.0000–1.0000
+    features: Mapped[dict] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("job_id", "job_seeker_id", name="uq_predictions_job_seeker"),
+        Index("ix_predictions_job_id", "job_id"),
+        Index("ix_predictions_job_seeker_id", "job_seeker_id"),
+    )
+
+
+# ---------- CV coach suggestions ----------
+class CvSuggestion(Base):
     __tablename__ = "cv_suggestions"
-    id = Column(UUID(as_uuid=False), primary_key=True, default=uuid_pk)
-    seeker_id = Column(UUID(as_uuid=False), ForeignKey("job_seekers.id"), nullable=False)
-    suggestions = Column(JSON, nullable=False, default=list)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    job_seeker_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("job_seekers.id", ondelete="CASCADE"), nullable=False)
+    resume_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), ForeignKey("resumes.id", ondelete="SET NULL"))
+    category: Mapped[str] = mapped_column(String(50), nullable=False)  # wording/layout/skills/gaps/etc
+    suggestion: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        Index("ix_cv_suggestions_job_seeker_id", "job_seeker_id"),
+        Index("ix_cv_suggestions_resume_id", "resume_id"),
+    )
